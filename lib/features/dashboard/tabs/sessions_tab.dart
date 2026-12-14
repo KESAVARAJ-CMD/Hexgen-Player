@@ -8,16 +8,19 @@ import '../../../core/services/sessions_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../screens/session_config_screen.dart';
 import '../../coach/ask_coach_screen.dart';
+import '../player_dashboard_screen.dart';
 import '../../session/simple_over_video_screen.dart';
 
 class SessionsTab extends StatefulWidget {
   final bool isSubscribed;
   final VoidCallback onUnlockSubscription;
+  final String initialTab;
 
   const SessionsTab({
     super.key,
     required this.isSubscribed,
     required this.onUnlockSubscription,
+    this.initialTab = 'upcoming',
   });
 
   @override
@@ -28,7 +31,7 @@ class _SessionsTabState extends State<SessionsTab> {
   // Track which session is expanded to show its overs in Past Sessions
   int? _expandedSessionIndex;
   // Selected segment filter: 'upcoming' or 'past'
-  String _selectedTab = 'upcoming';
+  late String _selectedTab;
 
   final FavoritesService _favoritesService = FavoritesService();
   final SessionsService _sessionsService = SessionsService();
@@ -39,6 +42,7 @@ class _SessionsTabState extends State<SessionsTab> {
   @override
   void initState() {
     super.initState();
+    _selectedTab = widget.initialTab == 'past' ? 'past' : 'upcoming';
     _favoritesService.addListener(_onStateChanged);
     _sessionsService.addListener(_onStateChanged);
     _sessionsService.fetchCloudSessions();
@@ -50,7 +54,10 @@ class _SessionsTabState extends State<SessionsTab> {
 
     // Default to 'upcoming' if there are upcoming sessions, else 'past'
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _sessionsService.upcomingSessions.isEmpty && _sessionsService.pastSessions.isNotEmpty) {
+      if (mounted &&
+          widget.initialTab == 'upcoming' &&
+          _sessionsService.upcomingSessions.isEmpty &&
+          _sessionsService.pastSessions.isNotEmpty) {
         setState(() {
           _selectedTab = 'past';
         });
@@ -1375,63 +1382,31 @@ class _SessionsTabState extends State<SessionsTab> {
                                 color: Color(0xFF0F172A),
                               ),
                             ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                GestureDetector(
-                                  onTap: () => _replaySession(item),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFEFF6FF),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: const Color(0xFFBFDBFE)),
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Icons.replay_rounded, size: 13, color: Color(0xFF0052FF)),
-                                        SizedBox(width: 4),
-                                        Text(
-                                          'Book Again',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                            color: Color(0xFF0052FF),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                            GestureDetector(
+                              onTap: () => _confirmDeleteSession(item.id, item.name),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFF1F2),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: const Color(0xFFFFE4E6)),
                                 ),
-                                const SizedBox(width: 8),
-                                GestureDetector(
-                                  onTap: () => _confirmDeleteSession(item.id, item.name),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFFFF1F2),
-                                      borderRadius: BorderRadius.circular(8),
-                                      border: Border.all(color: const Color(0xFFFFE4E6)),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.delete_outline_rounded, size: 13, color: Color(0xFFE11D48)),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'Delete',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFFE11D48),
+                                      ),
                                     ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Icons.delete_outline_rounded, size: 13, color: Color(0xFFE11D48)),
-                                        SizedBox(width: 4),
-                                        Text(
-                                          'Delete',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: Color(0xFFE11D48),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
                           ],
                         ),
@@ -1719,6 +1694,7 @@ class _SessionsTabState extends State<SessionsTab> {
                                   }
                                   AskCoachScreen.open(
                                     context,
+                                    initialCoach: PlayerDashboardScreen.pendingCoachForSessionAttach,
                                     preAttachedSession: '${item.title} - ${item.name}',
                                     sessionId: sessionId,
                                     overNumber: firstOverNum,

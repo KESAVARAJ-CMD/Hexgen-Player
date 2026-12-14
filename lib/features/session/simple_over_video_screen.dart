@@ -13,6 +13,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/hexgen_button.dart';
 import '../../models/pose_data.dart';
 import '../coach/ask_coach_screen.dart';
+import '../dashboard/player_dashboard_screen.dart';
 import '../../widgets/athlete_story_viewer.dart';
 import '../../widgets/session_video_stage.dart';
 
@@ -775,6 +776,7 @@ class _SimpleOverVideoScreenState extends State<SimpleOverVideoScreen> {
                                 (ballNum == 1 ? widget.videoPath : null);
                             AskCoachScreen.open(
                               context,
+                              initialCoach: PlayerDashboardScreen.pendingCoachForSessionAttach,
                               preAttachedSession:
                                   '${widget.sessionTitle} • ${widget.overName} (Ball $ballNum)',
                               sessionId: widget.sessionId,
@@ -809,6 +811,7 @@ class _SimpleOverVideoScreenState extends State<SimpleOverVideoScreen> {
                                         : null);
                                 AskCoachScreen.open(
                                   context,
+                                  initialCoach: PlayerDashboardScreen.pendingCoachForSessionAttach,
                                   preAttachedSession:
                                       '${widget.sessionTitle} • ${widget.overName} (Full Over • 6 Balls)',
                                   sessionId: widget.sessionId,

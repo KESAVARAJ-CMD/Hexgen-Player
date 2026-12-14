@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/services/profile_image_service.dart';
 import '../core/services/sessions_service.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/cyber_glass_backdrop.dart';
+import '../features/subscription/review_subscription_preview_screen.dart';
 import '../widgets/animated_bottom_nav_bar.dart';
 import '../widgets/athlete_story_viewer.dart';
 import 'account_settings_screen.dart';
@@ -412,81 +412,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
 
-                      // Overlapping Avatar & Action Buttons
+                      // Overlapping Avatar
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            // Row with Edit Profile & Share Profile Action Buttons pushed to right
-                            Padding(
-                              padding: const EdgeInsets.only(top: 10),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  // Edit Profile (Clean White with Slate border)
-                                  GestureDetector(
-                                    onTap: _openEditProfile,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: const Color(0xFFCBD5E1), width: 1.0),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: const Color(0xFF0F172A).withValues(alpha: 0.05),
-                                            blurRadius: 3,
-                                            offset: const Offset(0, 1),
-                                          ),
-                                        ],
-                                      ),
-                                      child: const Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Icon(Icons.edit_outlined, size: 14, color: Color(0xFF0F172A)),
-                                          SizedBox(width: 5),
-                                          Text(
-                                            'Edit Profile',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: Color(0xFF0F172A),
-                                              letterSpacing: 0.1,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  // Share Profile (Clean White with Slate border)
-                                  GestureDetector(
-                                    onTap: _shareProfileCard,
-                                    child: Container(
-                                      padding: const EdgeInsets.all(7.5),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white,
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: const Color(0xFFCBD5E1), width: 1.0),
-                                        boxShadow: [
-                                          BoxShadow(
-                                            color: const Color(0xFF0F172A).withValues(alpha: 0.05),
-                                            blurRadius: 3,
-                                            offset: const Offset(0, 1),
-                                          ),
-                                        ],
-                                      ),
-                                      child: const Icon(Icons.share_outlined, size: 15, color: Color(0xFF0F172A)),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-
-                            // The Overlapping Avatar with Camera Picker Badge
-                            Transform.translate(
-                              offset: const Offset(0, -38),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Transform.translate(
+                            offset: const Offset(0, -38),
                               child: GestureDetector(
                                 onTap: () {
                                   ProfileImageService.showAvatarPickerSheet(
@@ -529,9 +461,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 ),
                               ),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
 
                       // Name & Blue Verified Badge & Subtitle
                       Padding(
@@ -765,6 +696,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
                       _buildMenuItem(
+                        icon: Icons.workspace_premium_rounded,
+                        iconColor: const Color(0xFFD97706),
+                        iconBg: const Color(0xFFFEF3C7),
+                        title: 'Subscription',
+                        subtitle: 'Review packs (10, 20, 50 coach reviews)',
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ReviewSubscriptionPreviewScreen(
+                              playerName: _displayName,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
+                      _buildMenuItem(
                         icon: Icons.switch_account_rounded,
                         iconColor: const Color(0xFF0057FF),
                         iconBg: const Color(0xFFEFF6FF),
@@ -785,6 +732,38 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           _loadFromPrefs();
                           widget.onProfileUpdated?.call();
                         },
+                      ),
+                      const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
+                      _buildMenuItem(
+                        icon: Icons.privacy_tip_outlined,
+                        iconColor: const Color(0xFF7C3AED),
+                        iconBg: const Color(0xFFF5F3FF),
+                        title: 'Privacy Policy',
+                        subtitle: 'View the app’s privacy policy',
+                        onTap: () => showDialog<void>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            title: const Text('Privacy Policy'),
+                            content: const Text(
+                              'The Hexgen Player privacy policy is currently unavailable.',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () => Navigator.of(dialogContext).pop(),
+                                child: const Text('Close'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
+                      _buildMenuItem(
+                        icon: Icons.help_outline_rounded,
+                        iconColor: const Color(0xFF0057FF),
+                        iconBg: const Color(0xFFEFF6FF),
+                        title: 'Help & Support',
+                        subtitle: 'Get help with the app or arena',
+                        onTap: () => AccountSettingsScreen.showHelpSupport(context),
                       ),
                     ],
                   ),
@@ -900,24 +879,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             )
           : null,
-    );
-  }
-
-  void _shareProfileCard() {
-    Clipboard.setData(ClipboardData(text: 'https://hexgen.pro/athlete?id=$_displayId&name=${Uri.encodeComponent(_displayName)}'));
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Row(
-          children: [
-            Icon(Icons.check_circle_rounded, color: Color(0xFF00E676), size: 18),
-            SizedBox(width: 8),
-            Text('Athlete profile link copied to clipboard!'),
-          ],
-        ),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppTheme.navyBlue,
-        duration: Duration(seconds: 2),
-      ),
     );
   }
 

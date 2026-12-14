@@ -11,7 +11,6 @@ import '../../services/demo_state.dart';
 import '../../widgets/skeleton_painter.dart';
 import 'view_coach_profile_screen.dart';
 import 'coach_feedback_screen.dart';
-import 'coach_chat_screen.dart';
 
 class CoachConnectHub extends StatefulWidget {
   final bool showBackButton;
@@ -567,85 +566,41 @@ class _CoachConnectHubState extends State<CoachConnectHub> {
 
                         const SizedBox(height: 14),
 
-                        // Dual Action Buttons: Chat (WhatsApp Style) & Profile
-                        Row(
-                          children: [
-                            // 1. WhatsApp-Style Direct Chat Button
-                            Expanded(
-                              flex: 3,
-                              child: GestureDetector(
-                                onTap: () {
-                                  CoachChatScreen.open(context, coach: coach);
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                  decoration: BoxDecoration(
-                                    gradient: AppTheme.primaryCtaGradient,
-                                    borderRadius: BorderRadius.circular(12),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: const Color(0xFF0052FF).withValues(alpha: 0.22),
-                                        blurRadius: 8,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: const Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(Icons.chat_bubble_rounded, size: 14, color: Colors.white),
-                                      SizedBox(width: 6),
-                                      Text(
-                                        'CHAT (DM)',
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w900,
-                                          color: Colors.white,
-                                          letterSpacing: 0.3,
-                                        ),
-                                      ),
-                                    ],
+                        // Single Action Button: Profile (BIO)
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => ViewCoachProfileScreen(coach: coach),
+                                ),
+                              );
+                            },
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.1),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
+                              backgroundColor: const Color(0xFFF8FAFC),
+                            ),
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.person_outline_rounded, size: 15, color: AppTheme.navyBlue),
+                                SizedBox(width: 6),
+                                Text(
+                                  'BIO',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppTheme.navyBlue,
+                                    letterSpacing: 0.3,
                                   ),
                                 ),
-                              ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            // 2. View Profile Button
-                            Expanded(
-                              flex: 2,
-                              child: OutlinedButton(
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => ViewCoachProfileScreen(coach: coach),
-                                    ),
-                                  );
-                                },
-                                style: OutlinedButton.styleFrom(
-                                  side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.1),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  padding: const EdgeInsets.symmetric(vertical: 10),
-                                  backgroundColor: const Color(0xFFF8FAFC),
-                                ),
-                                child: const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(Icons.person_outline_rounded, size: 14, color: AppTheme.navyBlue),
-                                    SizedBox(width: 4),
-                                    Text(
-                                      'BIO',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppTheme.navyBlue,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ],
                     ),
@@ -673,56 +628,7 @@ class _CoachConnectHubState extends State<CoachConnectHub> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
         children: [
-        // Header info banner
-        HexgenCard(
-          hasGlow: true,
-          hasTopAccent: true,
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppTheme.iceBlue,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppTheme.cardBorderColor),
-                ),
-                child: const Icon(Icons.schedule_send_rounded, color: AppTheme.electricBlue, size: 22),
-              ),
-              const SizedBox(width: 14),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'SUBMITTED REVIEW REQUESTS',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w900,
-                        color: AppTheme.navyBlue,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Questions & video clips sent to coach awaiting review.',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppTheme.slateBlue,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              HexgenBadge(
-                label: '${requests.length} PENDING',
-                variant: HexgenBadgeVariant.volt,
-                fontSize: 8.5,
-              ),
-            ],
-          ),
-        ),
 
-        const SizedBox(height: 16),
 
         if (requests.isEmpty)
           Center(
@@ -969,56 +875,7 @@ class _CoachConnectHubState extends State<CoachConnectHub> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
         children: [
-        // Header info banner
-        HexgenCard(
-          hasGlow: true,
-          hasTopAccent: true,
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFECFDF5),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFA7F3D0)),
-                ),
-                child: const Icon(Icons.verified_rounded, color: Color(0xFF059669), size: 22),
-              ),
-              const SizedBox(width: 14),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'COMPLETED COACH REVIEWS',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w900,
-                        color: AppTheme.navyBlue,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Tap any review to view drills, posture HUD & voice notes.',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppTheme.slateBlue,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              HexgenBadge(
-                label: '${reviews.length} COMPLETED',
-                variant: HexgenBadgeVariant.volt,
-                fontSize: 8.5,
-              ),
-            ],
-          ),
-        ),
 
-        const SizedBox(height: 16),
 
         if (reviews.isEmpty)
           const Center(

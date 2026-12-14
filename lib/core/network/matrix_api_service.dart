@@ -9,7 +9,6 @@ class MatrixPlayerModel {
   final String battingHand;
   final String skillLevel;
   final int totalSessions;
-  final String status;
 
   MatrixPlayerModel({
     required this.playerId,
@@ -18,7 +17,6 @@ class MatrixPlayerModel {
     required this.battingHand,
     required this.skillLevel,
     required this.totalSessions,
-    this.status = 'active',
   });
 
   factory MatrixPlayerModel.fromJson(Map<String, dynamic> json) {
@@ -34,8 +32,6 @@ class MatrixPlayerModel {
       return int.tryParse(val.toString().replaceAll(RegExp(r'\D'), '')) ?? 0;
     }
 
-    final rawStatus = json['status'] ?? json['pass_status'] ?? json['passStatus'] ?? json['state'] ?? 'active';
-
     return MatrixPlayerModel(
       playerId: parseId(json['player_id'] ?? json['playerId'] ?? json['id'] ?? json['usr_id']),
       playerName: (json['player_name'] ?? json['playerName'] ?? json['name'] ?? json['user_name']) as String? ?? 'Player',
@@ -43,7 +39,6 @@ class MatrixPlayerModel {
       battingHand: (json['batting_hand'] ?? json['battingHand'] ?? json['batsmanType'] ?? json['armType']) as String? ?? 'Right Handed',
       skillLevel: (json['skill_level'] ?? json['skillLevel'] ?? json['level']) as String? ?? 'Active',
       totalSessions: parseSessions(json['total_sessions'] ?? json['totalSessions'] ?? json['num_overs'] ?? json['oversCount']),
-      status: rawStatus.toString(),
     );
   }
 
@@ -171,11 +166,6 @@ class MatrixApiService {
             for (final e in rawPlayers) {
               if (e is Map) {
                 final model = MatrixPlayerModel.fromJson(Map<String, dynamic>.from(e));
-                final st = model.status.toLowerCase().trim();
-                // Skip disabled or inactive players
-                if (st == 'disabled' || st == 'inactive' || st == 'suspended' || st == 'false') {
-                  continue;
-                }
                 if (!seenIds.contains(model.playerId)) {
                   seenIds.add(model.playerId);
                   results.add(model);

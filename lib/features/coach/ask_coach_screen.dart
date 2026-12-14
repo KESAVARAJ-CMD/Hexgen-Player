@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import '../../core/services/sessions_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/cyber_glass_backdrop.dart';
 import '../../core/widgets/hexgen_button.dart';
 import '../../services/demo_state.dart';
+import '../dashboard/player_dashboard_screen.dart';
 
 /// Clean, dedicated full-page screen for asking a coach for guidance or review.
 /// Accessible from:
@@ -12,6 +12,7 @@ import '../../services/demo_state.dart';
 /// 3) Sessions Tab -> "Ask Coach" button on any session
 class AskCoachScreen extends StatefulWidget {
   final Map<String, dynamic>? initialCoach;
+  final bool hideCoachSelector;
   final String? preAttachedSession;
   final int? sessionId;
   final int? overNumber;
@@ -21,6 +22,7 @@ class AskCoachScreen extends StatefulWidget {
   const AskCoachScreen({
     super.key,
     this.initialCoach,
+    this.hideCoachSelector = false,
     this.preAttachedSession,
     this.sessionId,
     this.overNumber,
@@ -31,6 +33,7 @@ class AskCoachScreen extends StatefulWidget {
   static Future<void> open(
     BuildContext context, {
     Map<String, dynamic>? initialCoach,
+    bool hideCoachSelector = false,
     String? preAttachedSession,
     int? sessionId,
     int? overNumber,
@@ -42,6 +45,7 @@ class AskCoachScreen extends StatefulWidget {
       MaterialPageRoute(
         builder: (_) => AskCoachScreen(
           initialCoach: initialCoach,
+          hideCoachSelector: hideCoachSelector,
           preAttachedSession: preAttachedSession,
           sessionId: sessionId,
           overNumber: overNumber,
@@ -59,13 +63,15 @@ class AskCoachScreen extends StatefulWidget {
 class _AskCoachScreenState extends State<AskCoachScreen> {
   final DemoState _state = DemoState();
   late int _selectedCoachIndex;
-  late int _selectedSessionIndex;
+  bool _userChangedCoach = false;
   int _selectedTopicIndex = 0;
   bool _isSubmitting = false;
   String? _customAttachedSession;
+  int? _attachedSessionId;
+  int? _attachedOverNumber;
+  int? _attachedBallNumber;
+  String? _attachedVideoPath;
   final TextEditingController _questionController = TextEditingController();
-
-  late final List<Map<String, dynamic>> _sessionList;
 
   final List<String> _commonTopics = const [
     '🏏 Batting Shot Correction',
@@ -84,72 +90,63 @@ class _AskCoachScreenState extends State<AskCoachScreen> {
     'Seam wobble release',
   ];
 
+  bool get _hasPreselectedCoach => widget.initialCoach != null;
+  bool get _hideCoachSelector => widget.hideCoachSelector && _hasPreselectedCoach;
+
+  bool _matchesCoach(Map<String, dynamic> a, Map<String, dynamic> b) {
+    final aId = (a['id'] ?? '').toString().trim();
+    final bId = (b['id'] ?? '').toString().trim();
+    if (aId.isNotEmpty && bId.isNotEmpty) {
+      return aId == bId;
+    }
+    final aHandle = (a['handle'] ?? '').toString().trim();
+    final bHandle = (b['handle'] ?? '').toString().trim();
+    if (aHandle.isNotEmpty && bHandle.isNotEmpty) {
+      return aHandle.toLowerCase() == bHandle.toLowerCase();
+    }
+    final aName = (a['name'] ?? '').toString().trim();
+    final bName = (b['name'] ?? '').toString().trim();
+    return aName.isNotEmpty &&
+        bName.isNotEmpty &&
+        aName.toLowerCase() == bName.toLowerCase();
+  }
+
+  Map<String, dynamic>? get _targetCoach {
+    if (!_userChangedCoach && widget.initialCoach != null) {
+      if (_state.verifiedCoaches.isNotEmpty &&
+          _selectedCoachIndex < _state.verifiedCoaches.length) {
+        final matched = _state.verifiedCoaches[_selectedCoachIndex];
+        if (_matchesCoach(matched, widget.initialCoach!)) {
+          return matched;
+        }
+      }
+      return widget.initialCoach;
+    }
+    if (_state.verifiedCoaches.isEmpty ||
+        _selectedCoachIndex >= _state.verifiedCoaches.length) {
+      return null;
+    }
+    return _state.verifiedCoaches[_selectedCoachIndex];
+  }
+
   @override
   void initState() {
     super.initState();
     _customAttachedSession = widget.preAttachedSession;
-    _sessionList = _buildSessionOptions();
+    _attachedSessionId = widget.sessionId;
+    _attachedOverNumber = widget.overNumber;
+    _attachedBallNumber = widget.ballNumber;
+    _attachedVideoPath = widget.videoPath;
 
     _matchInitialCoach();
     _state.addListener(_onStateChanged);
     _state.syncWithBackend();
-
-    // 2. Pre-select session if provided
-    if (_customAttachedSession != null) {
-      final idx = _sessionList.indexWhere(
-        (s) => (s['title'] as String).toLowerCase().contains(_customAttachedSession!.toLowerCase()),
-      );
-      _selectedSessionIndex = idx >= 0 ? idx : 0;
-    } else {
-      _selectedSessionIndex = 0;
-    }
-  }
-
-  List<Map<String, dynamic>> _buildSessionOptions() {
-    final sessions = SessionsService().sessions;
-    final List<Map<String, dynamic>> options = [];
-    for (final s in sessions.take(6)) {
-      final numericId = int.tryParse(s.id.replaceFirst('SES-CLOUD-', ''));
-      String? firstVideoPath;
-      int? firstOverNum;
-      for (int i = 0; i < s.overs.length; i++) {
-        final over = s.overs[i];
-        final vp = over['video_path'] as String?;
-        if (vp != null && vp.isNotEmpty) {
-          firstVideoPath = vp;
-          firstOverNum = int.tryParse((over['over'] ?? '').toString().replaceAll(RegExp(r'[^0-9]'), '')) ?? (i + 1);
-          break;
-        }
-        final bv = over['ball_videos'];
-        if (bv is Map && bv.isNotEmpty) {
-          firstVideoPath = bv.values.first.toString();
-          firstOverNum = int.tryParse((over['over'] ?? '').toString().replaceAll(RegExp(r'[^0-9]'), '')) ?? (i + 1);
-          break;
-        }
-      }
-      options.add({
-        'title': '${s.title} • ${s.name}',
-        'detail': '${s.oversCount} • ${s.speed} • ${s.lane}',
-        'session_id': ?numericId,
-        'over_number': ?firstOverNum,
-        'video_path': ?firstVideoPath,
-      });
-    }
-    options.add({
-      'title': 'No Session (General Cricket Doubt)',
-      'detail': 'Ask technical question without video',
-    });
-    return options;
   }
 
   void _matchInitialCoach() {
     if (widget.initialCoach != null && _state.verifiedCoaches.isNotEmpty) {
-      final initId = widget.initialCoach!['id']?.toString();
-      final initHandle = widget.initialCoach!['handle']?.toString();
       final idx = _state.verifiedCoaches.indexWhere(
-        (c) =>
-            (initId != null && c['id']?.toString() == initId) ||
-            (initHandle != null && c['handle']?.toString() == initHandle),
+        (c) => _matchesCoach(c, widget.initialCoach!),
       );
       _selectedCoachIndex = idx >= 0 ? idx : 0;
     } else {
@@ -163,7 +160,7 @@ class _AskCoachScreenState extends State<AskCoachScreen> {
       if (_selectedCoachIndex >= _state.verifiedCoaches.length) {
         _selectedCoachIndex = 0;
       }
-      if (widget.initialCoach != null) {
+      if (!_userChangedCoach && widget.initialCoach != null) {
         _matchInitialCoach();
       }
     });
@@ -176,31 +173,44 @@ class _AskCoachScreenState extends State<AskCoachScreen> {
     super.dispose();
   }
 
+  void _openPastSessionsPage() {
+    PlayerDashboardScreen.openPastSessions(
+      context,
+      preferredCoach: _targetCoach,
+    );
+  }
+
+  void _clearAttachedSession() {
+    setState(() {
+      _customAttachedSession = null;
+      _attachedSessionId = null;
+      _attachedOverNumber = null;
+      _attachedBallNumber = null;
+      _attachedVideoPath = null;
+    });
+  }
+
   Future<void> _submit() async {
-    if (_state.verifiedCoaches.isEmpty) return;
+    final coach = _targetCoach;
+    if (coach == null) return;
     setState(() => _isSubmitting = true);
 
-    final coach = _state.verifiedCoaches[_selectedCoachIndex];
     final coachId = coach['id']?.toString();
     final coachName = (coach['name'] as String? ?? 'Coach').trim();
     final coachHandle = (coach['handle'] as String? ?? '').trim();
 
-    final selectedSession = _sessionList[_selectedSessionIndex];
-    final bool usingCustom = _customAttachedSession != null;
-    final sessionName = usingCustom ? _customAttachedSession! : (selectedSession['title'] as String);
-    final int? resolvedSessionId = usingCustom
-        ? widget.sessionId
-        : (selectedSession['session_id'] as int?);
-    final int? resolvedOverNumber = usingCustom
-        ? (resolvedSessionId != null ? widget.overNumber : null)
-        : (resolvedSessionId != null ? selectedSession['over_number'] as int? : null);
+    final bool hasAttached = _customAttachedSession != null;
+    final sessionName =
+        hasAttached ? _customAttachedSession! : 'No Session (General Cricket Doubt)';
+    final int? resolvedSessionId = hasAttached ? _attachedSessionId : null;
+    final int? resolvedOverNumber =
+        (hasAttached && resolvedSessionId != null) ? _attachedOverNumber : null;
     final int? resolvedBallNumber =
-        (usingCustom && resolvedSessionId != null && resolvedOverNumber != null)
-            ? widget.ballNumber
+        (hasAttached && resolvedSessionId != null && resolvedOverNumber != null)
+            ? _attachedBallNumber
             : null;
-    final String? resolvedVideoPath = usingCustom
-        ? (resolvedSessionId != null ? widget.videoPath : null)
-        : (resolvedSessionId != null ? selectedSession['video_path'] as String? : null);
+    final String? resolvedVideoPath =
+        (hasAttached && resolvedSessionId != null) ? _attachedVideoPath : null;
 
     final rawTopic = _commonTopics[_selectedTopicIndex];
     final cleanTopic = rawTopic.replaceFirst(RegExp(r'^[^\w]+'), '').trim();
@@ -232,6 +242,7 @@ class _AskCoachScreenState extends State<AskCoachScreen> {
       return;
     }
 
+    PlayerDashboardScreen.pendingCoachForSessionAttach = null;
     Navigator.pop(context);
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -263,7 +274,10 @@ class _AskCoachScreenState extends State<AskCoachScreen> {
         coaches: _state.verifiedCoaches,
         selectedIndex: _selectedCoachIndex,
         onSelected: (idx) {
-          setState(() => _selectedCoachIndex = idx);
+          setState(() {
+            _userChangedCoach = true;
+            _selectedCoachIndex = idx;
+          });
         },
       ),
     );
@@ -271,6 +285,12 @@ class _AskCoachScreenState extends State<AskCoachScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final targetCoach = _targetCoach;
+    final targetCoachName = (targetCoach?['name'] as String? ?? 'Coach').trim();
+    final int sessionStep = _hideCoachSelector ? 1 : 2;
+    final int topicStep = _hideCoachSelector ? 2 : 3;
+    final int questionStep = _hideCoachSelector ? 3 : 4;
+
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: CyberGlassBackdrop(
@@ -296,11 +316,11 @@ class _AskCoachScreenState extends State<AskCoachScreen> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          const Text(
                             'Ask Coach',
                             style: TextStyle(
                               fontSize: 20,
@@ -310,8 +330,12 @@ class _AskCoachScreenState extends State<AskCoachScreen> {
                             ),
                           ),
                           Text(
-                            'Get technique advice from certified coaches',
-                            style: TextStyle(
+                            _hasPreselectedCoach
+                                ? 'Get technique advice from $targetCoachName'
+                                : 'Get technique advice from certified coaches',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
                               fontSize: 11,
                               color: Color(0xFF64748B),
                               fontWeight: FontWeight.w500,
@@ -355,243 +379,244 @@ class _AskCoachScreenState extends State<AskCoachScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                   children: [
-                    // ── STEP 1: Select Coach ────────────────────────────────
-                    _buildSectionHeader(
-                      step: '1',
-                      title: 'CHOOSE COACH',
-                      subtitle: 'Select the mentor you want feedback from',
-                    ),
-                    const SizedBox(height: 10),
+                    if (!_hideCoachSelector) ...[
+                      // ── STEP 1: Select Coach ──────────────────────────────
+                      _buildSectionHeader(
+                        step: '1',
+                        title: 'CHOOSE COACH',
+                        subtitle: 'Select the mentor you want feedback from',
+                      ),
+                      const SizedBox(height: 10),
 
-                    // Selected Coach Card
-                    Builder(
-                      builder: (context) {
-                        if (_state.verifiedCoaches.isEmpty) {
+                      // Selected Coach Card
+                      Builder(
+                        builder: (context) {
+                          final currentCoach = targetCoach;
+                          if (currentCoach == null) {
+                            return GestureDetector(
+                              onTap: _state.isSyncing ? null : () => _state.syncWithBackend(force: true),
+                              child: Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                                ),
+                                child: Row(
+                                  children: [
+                                    if (_state.isSyncing)
+                                      const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.electricBlue),
+                                      )
+                                    else
+                                      const Icon(Icons.refresh_rounded, color: AppTheme.electricBlue, size: 22),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        _state.isSyncing
+                                            ? 'Loading coaches from cloud...'
+                                            : 'No coaches available from cloud. Tap to retry.',
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppTheme.slateBlue,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }
+
+                          final cName = (currentCoach['name'] as String? ?? 'Coach').trim();
+                          final cleaned = cName.replaceAll(RegExp(r'^coach\s+', caseSensitive: false), '').trim();
+                          final initial = cleaned.isNotEmpty ? cleaned[0].toUpperCase() : (cName.isNotEmpty ? cName[0].toUpperCase() : 'C');
+                          final assetPath = currentCoach['assetImage'] as String?;
+                          final imageUrl = currentCoach['image'] as String?;
+                          final status = (currentCoach['status'] as String? ?? '').trim();
+                          final bool isOnline = status == 'ONLINE NOW';
+                          final spec = (currentCoach['spec'] ?? currentCoach['role'] ?? '').toString().trim();
+                          final exp = (currentCoach['experience'] ?? '').toString().trim();
+                          final subtitleParts = [
+                            if (spec.isNotEmpty) spec,
+                            if (exp.isNotEmpty) exp,
+                          ];
+                          final rating = (currentCoach['rating'] as String? ?? '').trim();
+
+                          Widget fallbackAvatar() => Container(
+                                color: AppTheme.electricBlue,
+                                alignment: Alignment.center,
+                                child: Text(
+                                  initial,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              );
+
                           return GestureDetector(
-                            onTap: _state.isSyncing ? null : () => _state.syncWithBackend(force: true),
+                            onTap: _openCoachSelectorModal,
                             child: Container(
-                              padding: const EdgeInsets.all(16),
+                              padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                                border: Border.all(
+                                  color: AppTheme.electricBlue,
+                                  width: 1.5,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppTheme.electricBlue.withValues(alpha: 0.08),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
                               ),
                               child: Row(
                                 children: [
-                                  if (_state.isSyncing)
-                                    const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.electricBlue),
-                                    )
-                                  else
-                                    const Icon(Icons.refresh_rounded, color: AppTheme.electricBlue, size: 22),
+                                  Stack(
+                                    children: [
+                                      Container(
+                                        width: 44,
+                                        height: 44,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          border: Border.all(color: const Color(0xFFD6E4F8), width: 1.5),
+                                        ),
+                                        child: ClipOval(
+                                          child: assetPath != null
+                                              ? Image.asset(
+                                                  assetPath,
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (context, error, stackTrace) => fallbackAvatar(),
+                                                )
+                                              : (imageUrl != null && imageUrl.isNotEmpty)
+                                                  ? Image.network(
+                                                      imageUrl,
+                                                      fit: BoxFit.cover,
+                                                      errorBuilder: (context, error, stackTrace) => fallbackAvatar(),
+                                                    )
+                                                  : fallbackAvatar(),
+                                        ),
+                                      ),
+                                      if (status.isNotEmpty)
+                                        Positioned(
+                                          right: 0,
+                                          bottom: 0,
+                                          child: Container(
+                                            width: 11,
+                                            height: 11,
+                                            decoration: BoxDecoration(
+                                              color: isOnline
+                                                  ? const Color(0xFF10B981)
+                                                  : const Color(0xFF3B82F6),
+                                              shape: BoxShape.circle,
+                                              border: Border.all(color: Colors.white, width: 2),
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                   const SizedBox(width: 12),
                                   Expanded(
-                                    child: Text(
-                                      _state.isSyncing
-                                          ? 'Loading coaches from cloud...'
-                                          : 'No coaches available from cloud. Tap to retry.',
-                                      style: const TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppTheme.slateBlue,
-                                      ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(
+                                                cName,
+                                                style: const TextStyle(
+                                                  fontSize: 14.5,
+                                                  fontWeight: FontWeight.w900,
+                                                  color: AppTheme.navyBlue,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            const Icon(Icons.verified_rounded, size: 15, color: AppTheme.electricBlue),
+                                          ],
+                                        ),
+                                        if (subtitleParts.isNotEmpty) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            subtitleParts.join(' • '),
+                                            style: const TextStyle(
+                                              fontSize: 11,
+                                              color: Color(0xFF64748B),
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                        ],
+                                        if (rating.isNotEmpty) ...[
+                                          const SizedBox(height: 3),
+                                          Row(
+                                            children: [
+                                              const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF59E0B)),
+                                              const SizedBox(width: 3),
+                                              Text(
+                                                rating,
+                                                style: const TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: AppTheme.navyBlue,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEFF6FF),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: const Color(0xFFBFDBFE)),
+                                    ),
+                                    child: const Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(Icons.swap_horiz_rounded, size: 15, color: AppTheme.electricBlue),
+                                        SizedBox(width: 4),
+                                        Text(
+                                          'Change',
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppTheme.electricBlue,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
                               ),
                             ),
                           );
-                        }
+                        },
+                      ),
 
-                        final currentCoach = _state.verifiedCoaches[_selectedCoachIndex];
-                        final cName = (currentCoach['name'] as String? ?? 'Coach').trim();
-                        final cleaned = cName.replaceAll(RegExp(r'^coach\s+', caseSensitive: false), '').trim();
-                        final initial = cleaned.isNotEmpty ? cleaned[0].toUpperCase() : (cName.isNotEmpty ? cName[0].toUpperCase() : 'C');
-                        final assetPath = currentCoach['assetImage'] as String?;
-                        final imageUrl = currentCoach['image'] as String?;
-                        final status = (currentCoach['status'] as String? ?? '').trim();
-                        final bool isOnline = status == 'ONLINE NOW';
-                        final spec = (currentCoach['spec'] ?? currentCoach['role'] ?? '').toString().trim();
-                        final exp = (currentCoach['experience'] ?? '').toString().trim();
-                        final subtitleParts = [
-                          if (spec.isNotEmpty) spec,
-                          if (exp.isNotEmpty) exp,
-                        ];
-                        final rating = (currentCoach['rating'] as String? ?? '').trim();
+                      const SizedBox(height: 22),
+                    ],
 
-                        Widget fallbackAvatar() => Container(
-                              color: AppTheme.electricBlue,
-                              alignment: Alignment.center,
-                              child: Text(
-                                initial,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 15,
-                                ),
-                              ),
-                            );
-
-                        return GestureDetector(
-                          onTap: _openCoachSelectorModal,
-                          child: Container(
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: AppTheme.electricBlue,
-                                width: 1.5,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: AppTheme.electricBlue.withValues(alpha: 0.08),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              children: [
-                                Stack(
-                                  children: [
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        border: Border.all(color: const Color(0xFFD6E4F8), width: 1.5),
-                                      ),
-                                      child: ClipOval(
-                                        child: assetPath != null
-                                            ? Image.asset(
-                                                assetPath,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (context, error, stackTrace) => fallbackAvatar(),
-                                              )
-                                            : (imageUrl != null && imageUrl.isNotEmpty)
-                                                ? Image.network(
-                                                    imageUrl,
-                                                    fit: BoxFit.cover,
-                                                    errorBuilder: (context, error, stackTrace) => fallbackAvatar(),
-                                                  )
-                                                : fallbackAvatar(),
-                                      ),
-                                    ),
-                                    if (status.isNotEmpty)
-                                      Positioned(
-                                        right: 0,
-                                        bottom: 0,
-                                        child: Container(
-                                          width: 11,
-                                          height: 11,
-                                          decoration: BoxDecoration(
-                                            color: isOnline
-                                                ? const Color(0xFF10B981)
-                                                : const Color(0xFF3B82F6),
-                                            shape: BoxShape.circle,
-                                            border: Border.all(color: Colors.white, width: 2),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Flexible(
-                                            child: Text(
-                                              cName,
-                                              style: const TextStyle(
-                                                fontSize: 14.5,
-                                                fontWeight: FontWeight.w900,
-                                                color: AppTheme.navyBlue,
-                                              ),
-                                            ),
-                                          ),
-                                          const SizedBox(width: 4),
-                                          const Icon(Icons.verified_rounded, size: 15, color: AppTheme.electricBlue),
-                                        ],
-                                      ),
-                                      if (subtitleParts.isNotEmpty) ...[
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          subtitleParts.join(' • '),
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            color: Color(0xFF64748B),
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                      ],
-                                      if (rating.isNotEmpty) ...[
-                                        const SizedBox(height: 3),
-                                        Row(
-                                          children: [
-                                            const Icon(Icons.star_rounded, size: 14, color: Color(0xFFF59E0B)),
-                                            const SizedBox(width: 3),
-                                            Text(
-                                              rating,
-                                              style: const TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w800,
-                                                color: AppTheme.navyBlue,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFEFF6FF),
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: const Color(0xFFBFDBFE)),
-                                  ),
-                                  child: const Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Icon(Icons.swap_horiz_rounded, size: 15, color: AppTheme.electricBlue),
-                                      SizedBox(width: 4),
-                                      Text(
-                                        'Change',
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.bold,
-                                          color: AppTheme.electricBlue,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-
-                    const SizedBox(height: 22),
-
-                    // ── STEP 2: Attached Session ────────────────────────────
+                    // ── Attached Practice Session (Optional) ────────────────
                     _buildSectionHeader(
-                      step: '2',
-                      title: 'ATTACHED PRACTICE SESSION',
-                      subtitle: 'Coach will review the video clip & speed data',
+                      step: '$sessionStep',
+                      title: 'ATTACH PRACTICE SESSION (OPTIONAL)',
+                      subtitle: 'Pick a past session to share video, or skip for a general doubt',
                     ),
                     const SizedBox(height: 10),
 
                     if (_customAttachedSession != null)
-                      // Highlighted card when coming from Session or Video page
                       Container(
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
@@ -631,16 +656,20 @@ class _AskCoachScreenState extends State<AskCoachScreen> {
                                     ),
                                   ),
                                   const SizedBox(height: 2),
-                                  const Row(
+                                  Row(
                                     children: [
-                                      Icon(Icons.check_circle_outline_rounded, size: 13, color: AppTheme.electricBlue),
-                                      SizedBox(width: 4),
-                                      Text(
-                                        'Video clip & ball speed attached',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          color: AppTheme.electricBlue,
-                                          fontWeight: FontWeight.w700,
+                                      const Icon(Icons.check_circle_outline_rounded, size: 13, color: AppTheme.electricBlue),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          _attachedVideoPath != null && _attachedVideoPath!.isNotEmpty
+                                              ? 'Video clip & ball speed attached'
+                                              : 'Practice session attached',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            color: AppTheme.electricBlue,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -649,7 +678,7 @@ class _AskCoachScreenState extends State<AskCoachScreen> {
                               ),
                             ),
                             TextButton(
-                              onPressed: () => setState(() => _customAttachedSession = null),
+                              onPressed: _openPastSessionsPage,
                               style: TextButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(horizontal: 8),
                                 minimumSize: Size.zero,
@@ -660,77 +689,119 @@ class _AskCoachScreenState extends State<AskCoachScreen> {
                                 style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFF64748B),
+                                  color: AppTheme.electricBlue,
                                 ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Remove attached session',
+                              onPressed: _clearAttachedSession,
+                              padding: const EdgeInsets.all(4),
+                              constraints: const BoxConstraints(),
+                              icon: const Icon(
+                                Icons.close_rounded,
+                                size: 18,
+                                color: Color(0xFF64748B),
                               ),
                             ),
                           ],
                         ),
                       )
                     else
-                      // Choose from recent sessions
-                      Column(
-                        children: List.generate(_sessionList.length, (idx) {
-                          final s = _sessionList[idx];
-                          final isSel = _selectedSessionIndex == idx;
-
-                          return GestureDetector(
-                            onTap: () => setState(() => _selectedSessionIndex = idx),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 150),
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: isSel ? const Color(0xFFEFF6FF) : Colors.white,
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: isSel ? AppTheme.electricBlue : const Color(0xFFE2E8F0),
-                                  width: isSel ? 1.6 : 1.0,
+                      GestureDetector(
+                        onTap: _openPastSessionsPage,
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: const Color(0xFFE2E8F0), width: 1.1),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.03),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: AppTheme.iceBlue,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: const Icon(
+                                  Icons.history_rounded,
+                                  color: AppTheme.electricBlue,
+                                  size: 22,
                                 ),
                               ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    isSel ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                                    size: 20,
-                                    color: isSel ? AppTheme.electricBlue : const Color(0xFF94A3B8),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          s['title']!,
-                                          style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight: isSel ? FontWeight.w900 : FontWeight.w700,
-                                            color: isSel ? AppTheme.navyBlue : const Color(0xFF334155),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          s['detail']!,
-                                          style: const TextStyle(
-                                            fontSize: 10.5,
-                                            color: Color(0xFF64748B),
-                                          ),
-                                        ),
-                                      ],
+                              const SizedBox(width: 12),
+                              const Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Select from Past Sessions',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppTheme.navyBlue,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    SizedBox(height: 2),
+                                    Text(
+                                      'Attach a session video, or leave empty for general doubt',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Color(0xFF64748B),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          );
-                        }),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: const Color(0xFFBFDBFE)),
+                                ),
+                                child: const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Past Sessions',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppTheme.electricBlue,
+                                      ),
+                                    ),
+                                    SizedBox(width: 4),
+                                    Icon(
+                                      Icons.arrow_forward_ios_rounded,
+                                      size: 11,
+                                      color: AppTheme.electricBlue,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
 
                     const SizedBox(height: 22),
 
-                    // ── STEP 3: Topic ────────────────────────────────────────
+                    // ── Topic ───────────────────────────────────────────────
                     _buildSectionHeader(
-                      step: '3',
+                      step: '$topicStep',
                       title: 'WHAT DO YOU WANT TO IMPROVE?',
                       subtitle: 'Choose your main focus area',
                     ),
@@ -777,9 +848,9 @@ class _AskCoachScreenState extends State<AskCoachScreen> {
 
                     const SizedBox(height: 22),
 
-                    // ── STEP 4: Optional Question ────────────────────────────
+                    // ── Optional Question ────────────────────────────────────
                     _buildSectionHeader(
-                      step: '4',
+                      step: '$questionStep',
                       title: 'YOUR QUESTION (OPTIONAL)',
                       subtitle: 'Type your doubt or tap a quick chip below',
                     ),
@@ -808,7 +879,10 @@ class _AskCoachScreenState extends State<AskCoachScreen> {
                         decoration: const InputDecoration(
                           hintText: 'e.g. How to stop edging outswingers on front foot?',
                           hintStyle: TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                          filled: false,
                           border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
                           contentPadding: EdgeInsets.all(14),
                         ),
                       ),
@@ -854,7 +928,7 @@ class _AskCoachScreenState extends State<AskCoachScreen> {
                     HexgenButton(
                       text: _isSubmitting ? 'SENDING TO COACH...' : 'SEND TO COACH ⚡',
                       icon: _isSubmitting ? null : Icons.send_rounded,
-                      onPressed: (_isSubmitting || _state.verifiedCoaches.isEmpty) ? null : _submit,
+                      onPressed: (_isSubmitting || targetCoach == null) ? null : _submit,
                     ),
 
                     const SizedBox(height: 12),

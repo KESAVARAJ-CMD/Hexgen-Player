@@ -36,17 +36,30 @@ class CoachReviewApiService {
   }
 
   /// 1. GET /api/v1/player/coaches
-  Future<CoachReviewApiResult<List<Map<String, dynamic>>>> fetchCoaches() async {
+  Future<CoachReviewApiResult<List<Map<String, dynamic>>>> fetchCoaches({
+    String? search,
+    int limit = 50,
+    int offset = 0,
+  }) async {
     try {
+      final baseUri = Uri.parse(ApiConstants.playerCoaches);
+      final queryParams = <String, String>{
+        'limit': '$limit',
+        'offset': '$offset',
+        if (search != null && search.trim().isNotEmpty)
+          'search': search.trim().length > 100
+              ? search.trim().substring(0, 100)
+              : search.trim(),
+      };
+      final uri = baseUri.replace(queryParameters: queryParams);
       final response = await http
-          .get(
-            Uri.parse(ApiConstants.playerCoaches),
-            headers: _headers(),
-          )
+          .get(uri, headers: _headers())
           .timeout(_timeout);
 
       if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body);
+        final decoded = jsonDecode(
+          utf8.decode(response.bodyBytes, allowMalformed: true),
+        );
         final List<dynamic> rawItems;
         if (decoded is Map && decoded['items'] is List) {
           rawItems = decoded['items'] as List<dynamic>;
@@ -94,13 +107,19 @@ class CoachReviewApiService {
           )
           .timeout(_timeout);
 
+      final bodyText = utf8.decode(response.bodyBytes, allowMalformed: true);
       if (response.statusCode == 200) {
-        final decoded = jsonDecode(response.body);
+        final decoded = jsonDecode(bodyText);
         if (decoded is Map) {
+          final map = Map<String, dynamic>.from(decoded);
+          final nested = map['coach'] ?? map['data'];
+          final payload = nested is Map
+              ? Map<String, dynamic>.from(nested)
+              : map;
           return CoachReviewApiResult(
             success: true,
             statusCode: response.statusCode,
-            data: Map<String, dynamic>.from(decoded),
+            data: payload,
           );
         }
         return CoachReviewApiResult(
@@ -113,7 +132,7 @@ class CoachReviewApiService {
       return CoachReviewApiResult(
         success: false,
         statusCode: response.statusCode,
-        error: _formatHttpError(response.statusCode, response.body),
+        error: _formatHttpError(response.statusCode, bodyText),
       );
     } catch (e) {
       debugPrint('[CoachReviewApiService] fetchCoachProfile error: $e');

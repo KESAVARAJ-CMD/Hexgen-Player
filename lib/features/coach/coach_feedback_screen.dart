@@ -6,7 +6,6 @@ import '../../core/theme/hexgen_colors.dart';
 import '../../core/widgets/hexgen_badge.dart';
 import '../../core/widgets/hexgen_card.dart';
 import '../../services/demo_state.dart';
-import 'coach_chat_screen.dart';
 
 class CoachFeedbackScreen extends StatefulWidget {
   final Map<String, dynamic>? review;
@@ -127,8 +126,6 @@ class _CoachFeedbackScreenState extends State<CoachFeedbackScreen> {
     final String coachName = (rev?['coachName'] ?? _state.activeCoachName).toString().trim();
     final String displayCoachName = coachName.isNotEmpty ? coachName : 'Coach';
     final String coachHandle = (rev?['coachHandle'] ?? _state.activeCoachHandle).toString().trim();
-    final String strengthText = (f['strength'] ?? '').trim();
-    final String focusText = (f['focus'] ?? '').trim();
     final String notesText = (f['note'] ?? '').trim();
     final String drillText = (f['drill'] ?? '').trim();
     final String audioUrl =
@@ -153,9 +150,6 @@ class _CoachFeedbackScreenState extends State<CoachFeedbackScreen> {
             '')
         .toString()
         .trim();
-    final bool hasAnyMedia = audioUrl.isNotEmpty ||
-        snapFrameUrl.isNotEmpty ||
-        referenceImageUrl.isNotEmpty;
 
     return Scaffold(
       backgroundColor: AppTheme.iceBlue,
@@ -206,66 +200,6 @@ class _CoachFeedbackScreenState extends State<CoachFeedbackScreen> {
             if (drillText.isNotEmpty) ...[
               const SizedBox(height: 24),
               _buildDrillBanner(drillText),
-            ],
-
-            if (strengthText.isNotEmpty ||
-                focusText.isNotEmpty ||
-                notesText.isNotEmpty ||
-                drillText.isNotEmpty ||
-                hasAnyMedia) ...[
-              const SizedBox(height: 24),
-              // Discuss in WhatsApp-style DM
-              GestureDetector(
-                onTap: () {
-                  final coach = _state.verifiedCoaches.firstWhere(
-                    (c) => c['name'] == displayCoachName || (coachHandle.isNotEmpty && c['handle'] == coachHandle),
-                    orElse: () => _state.verifiedCoaches.isNotEmpty
-                        ? _state.verifiedCoaches.first
-                        : <String, dynamic>{
-                            'name': displayCoachName,
-                            'handle': coachHandle,
-                          },
-                  );
-                  CoachChatScreen.open(
-                    context,
-                    coach: coach,
-                    initialAttachedSession: strengthText.isNotEmpty
-                        ? 'Technical Feedback • $strengthText'
-                        : 'Technical Feedback',
-                  );
-                },
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                  decoration: BoxDecoration(
-                    gradient: AppTheme.primaryCtaGradient,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF0052FF).withValues(alpha: 0.25),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: const Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.chat_bubble_rounded, size: 16, color: Colors.white),
-                      SizedBox(width: 8),
-                      Text(
-                        'DISCUSS WITH COACH IN DM 💬',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          letterSpacing: 0.3,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
             ],
           ],
         ),

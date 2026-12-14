@@ -169,13 +169,30 @@ class DemoState extends ChangeNotifier {
         .toList();
   }
 
+  String _stringOrJoinedList(List<dynamic> candidates) {
+    for (final c in candidates) {
+      if (c == null) continue;
+      if (c is List) {
+        final joined = c
+            .map((e) => e.toString().trim())
+            .where((e) => e.isNotEmpty)
+            .join(', ');
+        if (joined.isNotEmpty) return joined;
+      } else {
+        final s = c.toString().trim();
+        if (s.isNotEmpty) return s;
+      }
+    }
+    return '';
+  }
+
   List<Map<String, dynamic>> _parseFeePackages(dynamic raw) {
     if (raw is! List) return const [];
     final packages = <Map<String, dynamic>>[];
     for (final item in raw) {
       if (item is! Map) continue;
-      final title = (item['title'] ?? '').toString().trim();
-      final price = (item['price'] ?? '').toString().trim();
+      final title = (item['title'] ?? item['name'] ?? '').toString().trim();
+      final price = (item['price'] ?? item['amount'] ?? '').toString().trim();
       if (title.isEmpty && price.isEmpty) continue;
       packages.add({
         'title': title,
@@ -248,9 +265,11 @@ class DemoState extends ChangeNotifier {
       raw['avatar_url'],
       raw['image_url'],
     ]);
-    final coverPhotoUrl = _firstNonEmpty([raw['cover_photo_url']]);
+    final coverPhotoUrl =
+        _firstNonEmpty([raw['cover_photo_url'], raw['coverPhotoUrl']]);
     final bioText = _firstNonEmpty([raw['bio']]);
-    final coachingPhilosophy = _firstNonEmpty([raw['coaching_philosophy']]);
+    final coachingPhilosophy = _firstNonEmpty(
+        [raw['coaching_philosophy'], raw['coachingPhilosophy']]);
     final certification = _firstNonEmpty([raw['certification']]);
     final responseTime = _firstNonEmpty([raw['response_time']]);
 
@@ -258,13 +277,13 @@ class DemoState extends ChangeNotifier {
         _firstNonEmpty([raw['academy_name'], raw['academyName']]);
     final specializations = _stringList(raw['specializations']);
     final certifications = _stringList(raw['certifications']);
-    final availability = _firstNonEmpty([raw['availability']]);
+    final availability = _stringOrJoinedList([raw['availability']]);
     final targetAthletes =
-        _firstNonEmpty([raw['target_athletes'], raw['targetAthletes']]);
+        _stringOrJoinedList([raw['target_athletes'], raw['targetAthletes']]);
     final sessionFormats =
-        _firstNonEmpty([raw['session_formats'], raw['sessionFormats']]);
-    final coachingLocations =
-        _firstNonEmpty([raw['coaching_locations'], raw['coachingLocations']]);
+        _stringOrJoinedList([raw['session_formats'], raw['sessionFormats']]);
+    final coachingLocations = _stringOrJoinedList(
+        [raw['coaching_locations'], raw['coachingLocations']]);
     final feePackages =
         _parseFeePackages(raw['fee_packages'] ?? raw['feePackages']);
     final awards = _stringList(raw['awards']);

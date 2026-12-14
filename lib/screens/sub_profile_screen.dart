@@ -744,83 +744,6 @@ class _SubProfileScreenState extends State<SubProfileScreen> {
     );
   }
 
-  void _openPrivacySettingsSheet() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        bool isPublic = true;
-        bool showPhone = false;
-        return StatefulBuilder(
-          builder: (ctx, setSheetState) {
-            return Container(
-              padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    alignment: Alignment.center,
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade300,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Privacy Settings',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: AppTheme.navyBlue),
-                  ),
-                  const SizedBox(height: 12),
-                  SwitchListTile(
-                    title: const Text('Public Sub Profile', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                    subtitle: const Text('Allow arenas & coaches to view profile stats', style: TextStyle(fontSize: 11, color: AppTheme.slateBlue)),
-                    value: isPublic,
-                    activeThumbColor: AppTheme.electricBlue,
-                    onChanged: (val) => setSheetState(() => isPublic = val),
-                  ),
-                  SwitchListTile(
-                    title: const Text('Show Contact Number', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                    subtitle: const Text('Display phone number to teammates', style: TextStyle(fontSize: 11, color: AppTheme.slateBlue)),
-                    value: showPhone,
-                    activeThumbColor: AppTheme.electricBlue,
-                    onChanged: (val) => setSheetState(() => showPhone = val),
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 44,
-                    child: ElevatedButton(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Privacy settings saved!'), behavior: SnackBarBehavior.floating),
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.navyBlue,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text('Done', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
   Widget _buildLinkedProfileCard(SubProfileItem profile, int index) {
     final isActive = _isProfileActive(profile);
     final isSelected = _selectedIndex == index;
@@ -1132,33 +1055,6 @@ class _SubProfileScreenState extends State<SubProfileScreen> {
                           ),
                         ),
                       ],
-                      if (_subProfiles.length < maxProfiles)
-                        GestureDetector(
-                          onTap: _openCreateProfileModal,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFE0F2FE),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: const Color(0xFFBAE6FD)),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.add_rounded, size: 15, color: Color(0xFF0284C7)),
-                                const SizedBox(width: 4),
-                                Text(
-                                  '+ Add (${_subProfiles.length}/$maxProfiles)',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: Color(0xFF0284C7),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                 ),
@@ -1265,7 +1161,7 @@ class _SubProfileScreenState extends State<SubProfileScreen> {
 
                             const SizedBox(height: 14),
 
-                            // ── Name & Player ID ─────────────────────────────────
+                            // ── Name ─────────────────────────────────────────────
                             Text(
                               currentProfile!.name,
                               style: const TextStyle(
@@ -1274,54 +1170,6 @@ class _SubProfileScreenState extends State<SubProfileScreen> {
                                 color: AppTheme.navyBlue,
                                 letterSpacing: 0.2,
                               ),
-                            ),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              alignment: WrapAlignment.center,
-                              spacing: 8,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFE0F2FE),
-                                    borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(color: const Color(0xFFBAE6FD)),
-                                  ),
-                                  child: Text(
-                                    'Player ID: ${currentProfile.playerId}',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF0284C7),
-                                      letterSpacing: 0.3,
-                                    ),
-                                  ),
-                                ),
-                                if (currentProfile.isCloudProfile)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFEFF6FF),
-                                      borderRadius: BorderRadius.circular(16),
-                                      border: Border.all(color: const Color(0xFFBFDBFE)),
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Icons.cloud_done_rounded, size: 13, color: Color(0xFF2563EB)),
-                                        SizedBox(width: 4),
-                                        Text(
-                                          'Cloud Synced',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w800,
-                                            color: Color(0xFF2563EB),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                              ],
                             ),
 
                             // ── Active Indicator or Switch Button ───────────────
@@ -1453,90 +1301,42 @@ class _SubProfileScreenState extends State<SubProfileScreen> {
                               ],
                             ],
 
-                            const SizedBox(height: 20),
-
-                            // ── Action Item 1: Edit Profile ──────────────────────
-                            _buildActionTile(
-                              icon: Icons.edit_rounded,
-                              iconBgColor: const Color(0xFFF3E8FF),
-                              iconColor: const Color(0xFF9333EA),
-                              title: 'Edit Profile',
-                              subtitle: 'Update your details',
-                              onTap: () => _openEditProfileDialog(currentProfile),
-                            ),
-
-                            const SizedBox(height: 12),
-
-                            // ── Action Item 2: Change Profile Picture ─────────────
-                            _buildActionTile(
-                              icon: Icons.camera_alt_rounded,
-                              iconBgColor: const Color(0xFFFCE7F3),
-                              iconColor: const Color(0xFFDB2777),
-                              title: 'Change Profile Picture',
-                              subtitle: 'Update your photo',
-                              onTap: _openChangePictureSheet,
-                            ),
-
-                            const SizedBox(height: 12),
-
-                            // ── Action Item 3: Privacy Settings ───────────────────
-                            _buildActionTile(
-                              icon: Icons.lock_rounded,
-                              iconBgColor: const Color(0xFFEDE9FE),
-                              iconColor: const Color(0xFF7C3AED),
-                              title: 'Privacy Settings',
-                              subtitle: 'Manage your privacy',
-                              onTap: _openPrivacySettingsSheet,
-                            ),
-
-                            const SizedBox(height: 20),
-
-                            // ── Delete / Status Button ───────────────────────────
-                            GestureDetector(
-                              onTap: () => _confirmDeleteProfile(currentProfile),
-                              child: Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                decoration: BoxDecoration(
-                                  color: currentProfile.isCloudProfile
-                                      ? Colors.blue.withValues(alpha: 0.08)
-                                      : Colors.red.withValues(alpha: 0.08),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: currentProfile.isCloudProfile
-                                        ? Colors.blue.withValues(alpha: 0.25)
-                                        : Colors.red.withValues(alpha: 0.25),
+                            if (!currentProfile.isCloudProfile) ...[
+                              const SizedBox(height: 20),
+                              GestureDetector(
+                                onTap: () => _confirmDeleteProfile(currentProfile),
+                                child: Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  decoration: BoxDecoration(
+                                    color: Colors.red.withValues(alpha: 0.08),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: Colors.red.withValues(alpha: 0.25),
+                                    ),
+                                  ),
+                                  child: const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.delete_outline_rounded,
+                                        color: Colors.redAccent,
+                                        size: 18,
+                                      ),
+                                      SizedBox(width: 6),
+                                      Text(
+                                        'Delete This Sub Profile',
+                                        style: TextStyle(
+                                          color: Colors.redAccent,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      currentProfile.isCloudProfile
-                                          ? Icons.cloud_done_rounded
-                                          : Icons.delete_outline_rounded,
-                                      color: currentProfile.isCloudProfile
-                                          ? AppTheme.royalBlue
-                                          : Colors.redAccent,
-                                      size: 18,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      currentProfile.isCloudProfile
-                                          ? 'Hexgen Matrix Cloud Profile'
-                                          : 'Delete This Sub Profile',
-                                      style: TextStyle(
-                                        color: currentProfile.isCloudProfile
-                                            ? AppTheme.royalBlue
-                                            : Colors.redAccent,
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ],
-                                ),
                               ),
-                            ),
+                            ],
 
                             const SizedBox(height: 32),
                           ],
@@ -1669,91 +1469,6 @@ class _SubProfileScreenState extends State<SubProfileScreen> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildActionTile({
-    required IconData icon,
-    required Color iconBgColor,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF1C3E78).withValues(alpha: 0.05),
-              blurRadius: 12,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
-          child: BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: const Color(0xFFD6E4F8),
-                  width: 1.2,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: iconBgColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, color: iconColor, size: 20),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.navyBlue,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle,
-                          style: const TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w500,
-                            color: AppTheme.slateBlue,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    color: AppTheme.slateBlue,
-                    size: 15,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

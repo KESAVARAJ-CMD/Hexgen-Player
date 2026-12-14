@@ -669,178 +669,194 @@ class _SessionConfigScreenState extends State<SessionConfigScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             // Session Name Input
-                            Row(
-                              children: [
-                                const Icon(
+                            const Text(
+                              'SESSION NAME',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.slateBlue,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            TextField(
+                              controller: _sessionNameController,
+                              textCapitalization: TextCapitalization.words,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.navyBlue,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'Session Name (e.g. Batting Practice 1)',
+                                hintStyle: const TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF94A3B8),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                prefixIcon: const Icon(
                                   Icons.edit_note_rounded,
                                   color: AppTheme.electricBlue,
                                   size: 22,
                                 ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: TextField(
-                                    controller: _sessionNameController,
-                                    textCapitalization: TextCapitalization.words,
-                                    style: const TextStyle(
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppTheme.navyBlue,
-                                    ),
-                                    decoration: const InputDecoration(
-                                      hintText: 'Session Name (e.g. Batting Practice 1)',
-                                      hintStyle: TextStyle(
-                                        fontSize: 12.5,
-                                        color: Color(0xFF94A3B8),
-                                        fontWeight: FontWeight.normal,
+                                filled: true,
+                                fillColor: const Color(0xFFF8FAFC),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 14,
+                                ),
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFFE2E8F0),
+                                    width: 1.2,
+                                  ),
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFFE2E8F0),
+                                    width: 1.2,
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                  borderSide: const BorderSide(
+                                    color: AppTheme.electricBlue,
+                                    width: 1.6,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            const Divider(color: Color(0xFFE2E8F0), height: 1),
+                            const SizedBox(height: 14),
+
+                            // Total Overs Header & Stepper
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'OVERS',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppTheme.slateBlue,
+                                        letterSpacing: 0.6,
                                       ),
-                                      border: InputBorder.none,
-                                      isDense: true,
-                                      contentPadding: EdgeInsets.symmetric(vertical: 4),
                                     ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Configuring Over $_selectedOver of $_totalOvers',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppTheme.navyBlue,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Container(
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: const Color(0xFFE2E8F0),
+                                      width: 1.1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        tooltip: 'Remove over',
+                                        icon: const Icon(Icons.remove_rounded, size: 16),
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                                        color: _totalOvers > 1 ? AppTheme.navyBlue : const Color(0xFFCBD5E1),
+                                        onPressed: _totalOvers > 1 ? () => _updateTotalOvers(_totalOvers - 1) : null,
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                                        child: Text(
+                                          '$_totalOvers ${_totalOvers == 1 ? 'Over' : 'Overs'}',
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppTheme.navyBlue,
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'Add over',
+                                        icon: const Icon(Icons.add_rounded, size: 16),
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                                        color: _totalOvers < 10 ? AppTheme.electricBlue : const Color(0xFFCBD5E1),
+                                        onPressed: _totalOvers < 10 ? () => _updateTotalOvers(_totalOvers + 1) : null,
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
                             const SizedBox(height: 12),
-                            const Divider(color: Color(0xFFE2E8F0), height: 1),
-                            const SizedBox(height: 12),
-
-                            // Total Overs Stepper & Copy to All
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      'Over $_selectedOver of $_totalOvers',
-                                      style: const TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: AppTheme.navyBlue,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    // Stepper
-                                    Container(
-                                      height: 30,
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFF8FAFC),
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          IconButton(
-                                            icon: const Icon(Icons.remove_rounded, size: 14),
-                                            padding: EdgeInsets.zero,
-                                            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                                            color: _totalOvers > 1 ? AppTheme.navyBlue : const Color(0xFFCBD5E1),
-                                            onPressed: _totalOvers > 1 ? () => _updateTotalOvers(_totalOvers - 1) : null,
-                                          ),
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                                            child: Text(
-                                              '$_totalOvers Ovs',
-                                              style: const TextStyle(
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w700,
-                                                color: AppTheme.navyBlue,
-                                              ),
-                                            ),
-                                          ),
-                                          IconButton(
-                                            icon: const Icon(Icons.add_rounded, size: 14),
-                                            padding: EdgeInsets.zero,
-                                            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
-                                            color: _totalOvers < 10 ? AppTheme.electricBlue : const Color(0xFFCBD5E1),
-                                            onPressed: _totalOvers < 10 ? () => _updateTotalOvers(_totalOvers + 1) : null,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-
-                              ],
-                            ),
-                            const SizedBox(height: 10),
 
                             // Over Chips (1 to _totalOvers)
                             SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
                               physics: const BouncingScrollPhysics(),
                               child: Row(
-                                children: [
-                                  ...List.generate(_totalOvers, (index) {
-                                    final overNum = index + 1;
-                                    final isSelected = _selectedOver == overNum;
+                                children: List.generate(_totalOvers, (index) {
+                                  final overNum = index + 1;
+                                  final isSelected = _selectedOver == overNum;
 
-                                    return Padding(
-                                      padding: const EdgeInsets.only(right: 8),
-                                      child: GestureDetector(
-                                        onTap: () => setState(() => _selectedOver = overNum),
-                                        child: AnimatedContainer(
-                                          duration: const Duration(milliseconds: 180),
-                                          width: 40,
-                                          height: 38,
-                                          decoration: BoxDecoration(
-                                            gradient: isSelected ? AppTheme.primaryCtaGradient : null,
-                                            color: isSelected ? null : Colors.white,
-                                            borderRadius: BorderRadius.circular(10),
-                                            border: Border.all(
-                                              color: isSelected ? Colors.transparent : const Color(0xFFE2E8F0),
-                                              width: 1.1,
-                                            ),
-                                            boxShadow: isSelected
-                                                ? [
-                                                    BoxShadow(
-                                                      color: AppTheme.electricBlue.withValues(alpha: 0.35),
-                                                      blurRadius: 8,
-                                                      offset: const Offset(0, 2),
-                                                    ),
-                                                  ]
-                                                : [
-                                                    BoxShadow(
-                                                      color: Colors.black.withValues(alpha: 0.02),
-                                                      blurRadius: 4,
-                                                      offset: const Offset(0, 1),
-                                                    ),
-                                                  ],
-                                          ),
-                                          child: Center(
-                                            child: Text(
-                                              '$overNum',
-                                              style: TextStyle(
-                                                fontSize: 13.5,
-                                                fontWeight: FontWeight.w900,
-                                                color: isSelected ? Colors.white : AppTheme.navyBlue,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  }),
-                                  if (_totalOvers < 10)
-                                    GestureDetector(
-                                      onTap: () => _updateTotalOvers(_totalOvers + 1),
-                                      child: Container(
+                                  return Padding(
+                                    padding: EdgeInsets.only(
+                                      right: index == _totalOvers - 1 ? 0 : 8,
+                                    ),
+                                    child: GestureDetector(
+                                      onTap: () => setState(() => _selectedOver = overNum),
+                                      child: AnimatedContainer(
+                                        duration: const Duration(milliseconds: 180),
                                         height: 38,
-                                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                                        padding: const EdgeInsets.symmetric(horizontal: 14),
                                         decoration: BoxDecoration(
-                                          color: Colors.white,
+                                          gradient: isSelected ? AppTheme.primaryCtaGradient : null,
+                                          color: isSelected ? null : const Color(0xFFF8FAFC),
                                           borderRadius: BorderRadius.circular(10),
                                           border: Border.all(
-                                            color: AppTheme.electricBlue.withValues(alpha: 0.4),
+                                            color: isSelected ? Colors.transparent : const Color(0xFFE2E8F0),
+                                            width: 1.1,
                                           ),
+                                          boxShadow: isSelected
+                                              ? [
+                                                  BoxShadow(
+                                                    color: AppTheme.electricBlue.withValues(alpha: 0.30),
+                                                    blurRadius: 8,
+                                                    offset: const Offset(0, 2),
+                                                  ),
+                                                ]
+                                              : null,
                                         ),
-                                        child: const Center(
-                                          child: Icon(Icons.add_rounded, color: AppTheme.electricBlue, size: 18),
+                                        child: Center(
+                                          child: Text(
+                                            'Over $overNum',
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: isSelected ? Colors.white : AppTheme.navyBlue,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
-                                ],
+                                  );
+                                }),
                               ),
                             ),
                           ],

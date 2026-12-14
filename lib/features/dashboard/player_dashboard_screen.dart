@@ -7,8 +7,22 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/cyber_glass_backdrop.dart';
 import '../profile/profile_screen.dart';
 import '../../screens/notifications_screen.dart';
+import 'tabs/booking_tab.dart';
 import 'tabs/coaches_tab.dart';
 import 'tabs/sessions_tab.dart';
+
+enum _PlayerTab {
+  booking('Booking', Icons.calendar_today_outlined, Icons.event_available_rounded),
+  sessions('Sessions', Icons.play_arrow_outlined, Icons.play_arrow_rounded),
+  connect('Connect', Icons.groups_outlined, Icons.groups_rounded),
+  profile('Profile', Icons.person_outline_rounded, Icons.person_rounded);
+
+  const _PlayerTab(this.label, this.icon, this.activeIcon);
+
+  final String label;
+  final IconData icon;
+  final IconData activeIcon;
+}
 
 class PlayerDashboardScreen extends StatefulWidget {
   final String playerName;
@@ -22,23 +36,100 @@ class PlayerDashboardScreen extends StatefulWidget {
     this.initialIndex = 0,
   });
 
+  static VoidCallback? _openPastSessionsCallback;
+  static Map<String, dynamic>? pendingCoachForSessionAttach;
+
+  /// Navigates to the Sessions & Nets tab with Past Sessions selected.
+  static void openPastSessions(
+    BuildContext context, {
+    Map<String, dynamic>? preferredCoach,
+  }) {
+    pendingCoachForSessionAttach = preferredCoach != null
+        ? Map<String, dynamic>.from(preferredCoach)
+        : null;
+    final callback = _openPastSessionsCallback;
+    if (callback != null) {
+      callback();
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.transparent,
+          body: CyberGlassBackdrop(
+            showOrbs: true,
+            child: SafeArea(
+              child: Column(
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: IconButton(
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: AppTheme.navyBlue,
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ),
+                  Expanded(
+                    child: SessionsTab(
+                      initialTab: 'past',
+                      isSubscribed: false,
+                      onUnlockSubscription: () {},
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   State<PlayerDashboardScreen> createState() => _PlayerDashboardScreenState();
 }
 
 class _PlayerDashboardScreenState extends State<PlayerDashboardScreen> {
-  late int _currentIndex;
+  late _PlayerTab _currentTab;
   bool _isSubscribed = false;
   late String _currentName;
   late String _currentId;
   String? _avatarPath;
+  String _sessionsInitialTab = 'upcoming';
+  int _sessionsTabNonce = 0;
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialIndex;
+    PlayerDashboardScreen._openPastSessionsCallback = _handleOpenPastSessions;
+    final index = widget.initialIndex;
+    _currentTab = index >= 0 && index < _PlayerTab.values.length
+        ? _PlayerTab.values[index]
+        : _PlayerTab.booking;
     _currentName = widget.playerName;
     _currentId = widget.playerId;
+    _refreshProfile();
+  }
+
+  @override
+  void dispose() {
+    if (PlayerDashboardScreen._openPastSessionsCallback ==
+        _handleOpenPastSessions) {
+      PlayerDashboardScreen._openPastSessionsCallback = null;
+    }
+    super.dispose();
+  }
+
+  void _handleOpenPastSessions() {
+    if (!mounted) return;
+    setState(() {
+      _sessionsInitialTab = 'past';
+      _sessionsTabNonce++;
+      _currentTab = _PlayerTab.sessions;
+    });
     _refreshProfile();
   }
 
@@ -56,9 +147,11 @@ class _PlayerDashboardScreenState extends State<PlayerDashboardScreen> {
     }
   }
 
-  void _navigateToTab(int index) {
+  void _navigateToTab(_PlayerTab tab) {
+    PlayerDashboardScreen.pendingCoachForSessionAttach = null;
     setState(() {
-      _currentIndex = index;
+      _sessionsInitialTab = 'upcoming';
+      _currentTab = tab;
     });
     _refreshProfile();
   }
@@ -78,13 +171,17 @@ class _PlayerDashboardScreenState extends State<PlayerDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final List<Widget> pages = [
-      SessionsTab(
-          key: ValueKey('sessions_$_currentId'),
-          isSubscribed: _isSubscribed,
-          onUnlockSubscription: _onSubscribeSuccess),
-      const CoachesTab(),
-      ProfileScreen(
+    final isBooking = _currentTab == _PlayerTab.booking;
+    final page = switch (_currentTab) {
+      _PlayerTab.booking => const BookingIntegrationTab(),
+      _PlayerTab.sessions => SessionsTab(
+        key: ValueKey('sessions_${_currentId}_$_sessionsTabNonce'),
+        initialTab: _sessionsInitialTab,
+        isSubscribed: _isSubscribed,
+        onUnlockSubscription: _onSubscribeSuccess,
+      ),
+      _PlayerTab.connect => const CoachesTab(),
+      _PlayerTab.profile => ProfileScreen(
         key: ValueKey('profile_$_currentId'),
         name: _currentName,
         id: _currentId,
@@ -93,26 +190,24 @@ class _PlayerDashboardScreenState extends State<PlayerDashboardScreen> {
         isSubscribed: _isSubscribed,
         onProfileUpdated: _refreshProfile,
       ),
-    ];
+    };
+
+    final content = SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          if (!isBooking) _buildTopBar(),
+          Expanded(child: page),
+          _buildNormalBottomNavBar(),
+        ],
+      ),
+    );
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: CyberGlassBackdrop(
-        showOrbs: true,
-        showPattern: true,
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              _buildTopBar(),
-              Expanded(
-                child: pages[_currentIndex < pages.length ? _currentIndex : 0],
-              ),
-              _buildNormalBottomNavBar(),
-            ],
-          ),
-        ),
-      ),
+      backgroundColor: isBooking ? AppTheme.iceBlue : Colors.transparent,
+      body: isBooking
+          ? content
+          : CyberGlassBackdrop(showOrbs: true, child: content),
     );
   }
 
@@ -123,7 +218,7 @@ class _PlayerDashboardScreenState extends State<PlayerDashboardScreen> {
         children: [
           // Athlete Avatar with tap to Profile
           GestureDetector(
-            onTap: () => _navigateToTab(2),
+            onTap: () => _navigateToTab(_PlayerTab.profile),
             child: Stack(
               clipBehavior: Clip.none,
               children: [
@@ -157,7 +252,7 @@ class _PlayerDashboardScreenState extends State<PlayerDashboardScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (_currentIndex == 0) ...[
+                if (_currentTab == _PlayerTab.sessions) ...[
                   Row(
                     children: [
                       Flexible(
@@ -189,7 +284,7 @@ class _PlayerDashboardScreenState extends State<PlayerDashboardScreen> {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                ] else if (_currentIndex == 1) ...[
+                ] else if (_currentTab == _PlayerTab.connect) ...[
                   const Text(
                     'Coach Hub 🌐',
                     maxLines: 1,
@@ -257,7 +352,7 @@ class _PlayerDashboardScreenState extends State<PlayerDashboardScreen> {
                         Icon(Icons.check_circle_rounded, color: Color(0xFF00E676), size: 18),
                         SizedBox(width: 8),
                         Text(
-                          'Refreshed all data from Cloud 🔄',
+                          'Refreshed',
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
                       ],
@@ -314,27 +409,7 @@ class _PlayerDashboardScreenState extends State<PlayerDashboardScreen> {
                 ],
               ),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildNavItem(
-                    index: 0,
-                    label: 'Sessions',
-                    icon: Icons.play_arrow_outlined,
-                    activeIcon: Icons.play_arrow_rounded,
-                  ),
-                  _buildNavItem(
-                    index: 1,
-                    label: 'Connect',
-                    icon: Icons.groups_outlined,
-                    activeIcon: Icons.groups_rounded,
-                  ),
-                  _buildNavItem(
-                    index: 2,
-                    label: 'Profile',
-                    icon: Icons.person_outline_rounded,
-                    activeIcon: Icons.person_rounded,
-                  ),
-                ],
+                children: _PlayerTab.values.map(_buildNavItem).toList(),
               ),
             ),
           ),
@@ -343,30 +418,27 @@ class _PlayerDashboardScreenState extends State<PlayerDashboardScreen> {
     );
   }
 
-  Widget _buildNavItem({
-    required int index,
-    required String label,
-    required IconData icon,
-    required IconData activeIcon,
-  }) {
-    final isSelected = _currentIndex == index;
+  Widget _buildNavItem(_PlayerTab tab) {
+    final isSelected = _currentTab == tab;
 
     return Expanded(
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => _navigateToTab(index),
+        onTap: () => _navigateToTab(tab),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              isSelected ? activeIcon : icon,
+              isSelected ? tab.activeIcon : tab.icon,
               size: 24,
               color: isSelected ? AppTheme.electricBlue : AppTheme.slateBlue,
             ),
             const SizedBox(height: 3),
             Text(
-              label,
+              tab.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,

@@ -18,6 +18,19 @@ class AccountSettingsScreen extends StatefulWidget {
 
   const AccountSettingsScreen({super.key, this.showBottomNavBar = false});
 
+  static void showHelpSupport(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      builder: (context) => BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: const _HelpSupportBottomSheet(),
+      ),
+    );
+  }
+
   @override
   State<AccountSettingsScreen> createState() => _AccountSettingsScreenState();
 }
@@ -262,7 +275,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                                   iconColor: const Color(0xFFE11D48),
                                   title: 'Help & Support',
                                   subtitle: 'Contact our center for any queries',
-                                  onTap: () => _openHelpSupportSheet(context),
+                                  onTap: () => AccountSettingsScreen.showHelpSupport(context),
                                 ),
                                 _buildDivider(),
                                 _buildLogoutItem(context),
@@ -579,18 +592,6 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     );
   }
 
-  void _openHelpSupportSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.45),
-      builder: (context) => BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-        child: const _HelpSupportBottomSheet(),
-      ),
-    );
-  }
 }
 
 // ── 1. Teams & Squad BottomSheet ─────────────────────────────────────────────

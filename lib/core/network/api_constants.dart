@@ -49,4 +49,11 @@ class ApiConstants {
   static String get playerReviewRequests => '$coachReviewBaseUrl/api/v1/player/review-requests';
   static String playerReviewRequestsForPlayer(int playerId) =>
       '$coachReviewBaseUrl/api/v1/player/review-requests?player_id=$playerId';
+
+  // Real-time Notifications (Admin ⇄ Player/Coach Apps)
+  static String get notifications => '$coachReviewBaseUrl/api/v1/notifications';
+  static String get notificationsWsUrl {
+    final base = coachReviewBaseUrl.replaceFirst(RegExp(r'^http'), 'ws');
+    return '$base/api/v1/notifications/ws';
+  }
 }

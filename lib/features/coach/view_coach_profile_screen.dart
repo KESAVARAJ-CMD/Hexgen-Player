@@ -4,7 +4,6 @@ import '../../core/theme/app_theme.dart';
 import '../../core/widgets/cyber_glass_backdrop.dart';
 import '../../services/demo_state.dart';
 import 'ask_coach_screen.dart';
-import 'coach_chat_screen.dart';
 
 class ViewCoachProfileScreen extends StatefulWidget {
   final Map<String, dynamic> coach;
@@ -42,13 +41,41 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
         widget.profileFetcher ?? CoachReviewApiService().fetchCoachProfile;
     final res = await fetcher(coachId);
     if (!mounted) return;
+
+    Map<String, dynamic>? rawCoach;
     if (res.success && res.data != null) {
-      final mapped = DemoState().mapBackendCoach(res.data!);
+      rawCoach = res.data!;
+    } else if (widget.profileFetcher == null) {
+      final listRes = await CoachReviewApiService().fetchCoaches();
+      if (!mounted) return;
+      if (listRes.success && listRes.data != null) {
+        final match = listRes.data!.where(
+          (c) => (c['id'] ?? c['coach_id'] ?? '').toString().trim() == coachId,
+        );
+        if (match.isNotEmpty) {
+          rawCoach = match.first;
+        }
+      }
+    }
+
+    if (rawCoach != null) {
+      final mapped = DemoState().mapBackendCoach(rawCoach);
       setState(() {
-        _coach = {
-          ..._coach,
-          ...mapped,
-        };
+        final merged = Map<String, dynamic>.from(_coach);
+        mapped.forEach((key, value) {
+          if (value is String) {
+            if (value.isNotEmpty || (merged[key] ?? '').toString().isEmpty) {
+              merged[key] = value;
+            }
+          } else if (value is List) {
+            if (value.isNotEmpty || merged[key] == null) {
+              merged[key] = value;
+            }
+          } else if (value != null) {
+            merged[key] = value;
+          }
+        });
+        _coach = merged;
         _isLoading = false;
       });
     } else {
@@ -129,15 +156,11 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
         ? certifications
         : (certification.isNotEmpty ? [certification] : const []);
 
-    final List<MapEntry<String, String>> aboutEntries = [
-      if (bio.isNotEmpty) MapEntry('Bio', bio),
-      if (academyName.isNotEmpty) MapEntry('Academy / Arena', academyName),
-      if (effectiveCertifications.isNotEmpty)
-        MapEntry('Certification', effectiveCertifications.join(', ')),
-      if (effectiveSpecializations.isNotEmpty)
-        MapEntry('Specialization', effectiveSpecializations.join(', ')),
-      if (exp.isNotEmpty) MapEntry('Experience', exp),
-    ];
+    final bool hasAboutCard = bio.isNotEmpty ||
+        effectiveSpecializations.isNotEmpty ||
+        philosophy.isNotEmpty ||
+        academyName.isNotEmpty ||
+        effectiveCertifications.isNotEmpty;
 
     final List<({IconData icon, String label, String value})> sessionRows = [
       if (availability.isNotEmpty)
@@ -482,7 +505,7 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
                               ),
                             ],
 
-                            if (effectiveSpecializations.isNotEmpty ||
+                            if (spec.isNotEmpty ||
                                 exp.isNotEmpty ||
                                 effectiveCertifications.isNotEmpty) ...[
                               const SizedBox(height: 14),
@@ -490,9 +513,9 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
                                 spacing: 6,
                                 runSpacing: 6,
                                 children: [
-                                  for (final item in effectiveSpecializations)
+                                  if (spec.isNotEmpty)
                                     _buildPillTag(
-                                      item,
+                                      spec,
                                       const Color(0xFFEFF6FF),
                                       AppTheme.electricBlue,
                                     ),
@@ -515,23 +538,76 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
                         ),
                       ),
 
-                      if (aboutEntries.isNotEmpty) ...[
+                      if (hasAboutCard) ...[
                         const SizedBox(height: 14),
-                        _buildSectionHeader('About $name', '👤'),
-                        const SizedBox(height: 8),
                         _buildContainer(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              for (int i = 0; i < aboutEntries.length; i++) ...[
-                                if (i > 0)
-                                  const Divider(
-                                    height: 16,
-                                    color: Color(0xFFF1F5F9),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.person_pin_rounded,
+                                    color: AppTheme.electricBlue,
+                                    size: 18,
                                   ),
-                                _buildBulletPoint(
-                                  aboutEntries[i].key,
-                                  aboutEntries[i].value,
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'About $name',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppTheme.navyBlue,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (bio.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  bio,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppTheme.navyBlue,
+                                    height: 1.45,
+                                    fontWeight: FontWeight.w400,
+                                  ),
+                                ),
+                              ],
+                              if (philosophy.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  philosophy,
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    color: AppTheme.slateBlue,
+                                    height: 1.4,
+                                    fontStyle: FontStyle.italic,
+                                  ),
+                                ),
+                              ],
+                              if (effectiveSpecializations.isNotEmpty) ...[
+                                const SizedBox(height: 12),
+                                const Text(
+                                  'BIOMECHANICAL SPECIALIZATIONS',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.slateBlue,
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: effectiveSpecializations
+                                      .map(_buildSpecChip)
+                                      .toList(),
                                 ),
                               ],
                             ],
@@ -541,17 +617,36 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
 
                       if (sessionRows.isNotEmpty) ...[
                         const SizedBox(height: 14),
-                        _buildSectionHeader('About the Sessions', '📖'),
-                        const SizedBox(height: 8),
                         _buildContainer(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              const Row(
+                                children: [
+                                  Icon(
+                                    Icons.menu_book_rounded,
+                                    color: AppTheme.electricBlue,
+                                    size: 18,
+                                  ),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'About the Sessions',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.navyBlue,
+                                    ),
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text('📖', style: TextStyle(fontSize: 13.5)),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
                               for (int i = 0; i < sessionRows.length; i++) ...[
                                 if (i > 0)
                                   const Divider(
                                     height: 18,
-                                    color: Color(0xFFF1F5F9),
+                                    color: AppTheme.cardBorderColor,
                                   ),
                                 _buildSessionMetaRow(
                                   sessionRows[i].icon,
@@ -566,12 +661,31 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
 
                       if (feePackages.isNotEmpty) ...[
                         const SizedBox(height: 14),
-                        _buildSectionHeader('Fee & Packages', '💸'),
-                        const SizedBox(height: 8),
                         _buildContainer(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              const Row(
+                                children: [
+                                  Icon(
+                                    Icons.payments_rounded,
+                                    color: Color(0xFF10B981),
+                                    size: 18,
+                                  ),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Fee & Packages',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.navyBlue,
+                                    ),
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text('💸', style: TextStyle(fontSize: 13.5)),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
                               for (int i = 0; i < feePackages.length; i++) ...[
                                 if (i > 0) const SizedBox(height: 10),
                                 _buildFeePackageCard(feePackages[i]),
@@ -583,40 +697,62 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
 
                       if (awards.isNotEmpty) ...[
                         const SizedBox(height: 14),
-                        _buildSectionHeader('Awards & Recognitions', '🎓'),
-                        const SizedBox(height: 8),
                         _buildContainer(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              for (int i = 0; i < awards.length; i++) ...[
-                                if (i > 0) const SizedBox(height: 8),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Padding(
-                                      padding: EdgeInsets.only(top: 2),
-                                      child: Icon(
-                                        Icons.emoji_events_rounded,
-                                        size: 15,
-                                        color: Color(0xFFF59E0B),
-                                      ),
+                              const Row(
+                                children: [
+                                  Icon(
+                                    Icons.school_rounded,
+                                    color: Color(0xFFF59E0B),
+                                    size: 18,
+                                  ),
+                                  SizedBox(width: 8),
+                                  Text(
+                                    'Awards & Recognitions',
+                                    style: TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppTheme.navyBlue,
                                     ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        awards[i],
-                                        style: const TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppTheme.navyBlue,
-                                          height: 1.35,
+                                  ),
+                                  SizedBox(width: 4),
+                                  Text('🎓', style: TextStyle(fontSize: 13.5)),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              for (int i = 0; i < awards.length; i++)
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    bottom: i == awards.length - 1 ? 0 : 6,
+                                  ),
+                                  child: Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        '• ',
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.bold,
+                                          color: AppTheme.electricBlue,
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                      Expanded(
+                                        child: Text(
+                                          awards[i],
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w500,
+                                            color: AppTheme.navyBlue,
+                                            height: 1.3,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ],
                             ],
                           ),
                         ),
@@ -682,51 +818,7 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
                               ),
                             ),
                             const SizedBox(height: 14),
-                            // WhatsApp Direct DM Button
-                            GestureDetector(
-                              onTap: () {
-                                CoachChatScreen.open(context, coach: _coach);
-                              },
-                              child: Container(
-                                width: double.infinity,
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 13),
-                                decoration: BoxDecoration(
-                                  gradient: AppTheme.primaryCtaGradient,
-                                  borderRadius: BorderRadius.circular(12),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: const Color(0xFF0052FF)
-                                          .withValues(alpha: 0.25),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ],
-                                ),
-                                child: const Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      Icons.chat_bubble_rounded,
-                                      size: 16,
-                                      color: Colors.white,
-                                    ),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      'CHAT WITH COACH (DM) 💬',
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w900,
-                                        color: Colors.white,
-                                        letterSpacing: 0.4,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            // Secondary: Submit Drill for Formal Review
+                            // Submit Drill for Formal Review
                             SizedBox(
                               width: double.infinity,
                               child: OutlinedButton.icon(
@@ -759,6 +851,7 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
                                   AskCoachScreen.open(
                                     context,
                                     initialCoach: _coach,
+                                    hideCoachSelector: true,
                                   );
                                 },
                               ),
@@ -801,24 +894,6 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
     );
   }
 
-  Widget _buildSectionHeader(String title, String emoji) {
-    return Row(
-      children: [
-        Text(emoji, style: const TextStyle(fontSize: 14)),
-        const SizedBox(width: 6),
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w900,
-            color: AppTheme.navyBlue,
-            letterSpacing: -0.2,
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildPillTag(String label, Color bg, Color text) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
@@ -837,42 +912,22 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
     );
   }
 
-  Widget _buildBulletPoint(String label, String value) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          margin: const EdgeInsets.only(top: 6),
-          width: 5,
-          height: 5,
-          decoration: const BoxDecoration(
-            color: AppTheme.electricBlue,
-            shape: BoxShape.circle,
-          ),
+  Widget _buildSpecChip(String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: AppTheme.iceBlue,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppTheme.lightBlue),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w700,
+          color: AppTheme.electricBlue,
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: RichText(
-            text: TextSpan(
-              style: const TextStyle(
-                fontSize: 12.5,
-                color: Color(0xFF334155),
-                height: 1.4,
-              ),
-              children: [
-                TextSpan(
-                  text: '$label: ',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.navyBlue,
-                  ),
-                ),
-                TextSpan(text: value),
-              ],
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -880,8 +935,8 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 16, color: AppTheme.electricBlue),
-        const SizedBox(width: 10),
+        Icon(icon, size: 15, color: AppTheme.electricBlue),
+        const SizedBox(width: 8),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -889,8 +944,8 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
               Text(
                 label,
                 style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
                   color: AppTheme.slateBlue,
                 ),
               ),
@@ -898,10 +953,10 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
               Text(
                 value,
                 style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w500,
                   color: AppTheme.navyBlue,
-                  height: 1.35,
+                  height: 1.3,
                 ),
               ),
             ],
@@ -920,14 +975,14 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isHighlighted ? const Color(0xFFF0F7FF) : const Color(0xFFF8FAFC),
+        color: isHighlighted ? AppTheme.iceBlue : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: isHighlighted
               ? AppTheme.electricBlue
-              : const Color(0xFFE2E8F0),
+              : AppTheme.cardBorderColor,
           width: isHighlighted ? 1.4 : 1.0,
         ),
       ),
@@ -940,8 +995,8 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
                 child: Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                     color: AppTheme.navyBlue,
                   ),
                 ),
@@ -950,7 +1005,7 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
                 const SizedBox(width: 8),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: isHighlighted
                         ? AppTheme.electricBlue
@@ -960,8 +1015,8 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
                   child: Text(
                     tag,
                     style: const TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
+                      fontSize: 8,
+                      fontWeight: FontWeight.w700,
                       color: Colors.white,
                     ),
                   ),
@@ -970,12 +1025,12 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
             ],
           ),
           if (price.isNotEmpty) ...[
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             Text(
               price,
               style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w900,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
                 color: isHighlighted
                     ? AppTheme.electricBlue
                     : AppTheme.navyBlue,
@@ -983,10 +1038,10 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
             ),
           ],
           if (features.isNotEmpty) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             for (final feature in features)
               Padding(
-                padding: const EdgeInsets.only(bottom: 3),
+                padding: const EdgeInsets.only(bottom: 2),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -994,21 +1049,20 @@ class _ViewCoachProfileScreenState extends State<ViewCoachProfileScreen> {
                       padding: const EdgeInsets.only(top: 2),
                       child: Icon(
                         Icons.check_circle_rounded,
-                        size: 13,
+                        size: 11,
                         color: isHighlighted
                             ? AppTheme.electricBlue
                             : const Color(0xFF10B981),
                       ),
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 5),
                     Expanded(
                       child: Text(
                         feature,
                         style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF475569),
-                          height: 1.35,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w500,
+                          color: AppTheme.slateBlue,
                         ),
                       ),
                     ),
